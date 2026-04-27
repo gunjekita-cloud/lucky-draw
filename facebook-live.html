@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📘 Facebook Live – ดึง Comment</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --accent: #1877f2;
+  --accent-light: #60a5fa;
+  --gold: #f59e0b;
+  --green: #10b981;
+  --border: rgba(255,255,255,0.1);
+  --radius: 12px;
+}
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: 'Segoe UI', 'Noto Sans Thai', Arial, sans-serif;
+  background: linear-gradient(135deg, #0d0d22, #0a1428, #0d0d22);
+  color: #e2e8f0;
+  display: flex;
+  height: 100vh;
+}
+#starCanvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.app { display: flex; width: 100%; position: relative; z-index: 1; }
+
+/* ─── Left Panel ─────────────────────────────────────────── */
+.panel {
+  width: 340px; min-width: 340px;
+  background: rgba(8,15,35,0.92);
+  backdrop-filter: blur(20px);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 18px 18px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.panel-header h1 {
+  font-size: 1.2rem;
+  background: linear-gradient(135deg, #1877f2, #60a5fa);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  font-weight: 900;
+}
+.panel-header p { font-size: 0.72rem; color: rgba(255,255,255,0.35); margin-top: 4px; }
+.panel-body {
+  flex: 1; overflow-y: auto; padding: 16px;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.15) transparent;
+}
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+
+/* ─── Form ───────────────────────────────────────────────── */
+.form-row { margin-bottom: 14px; }
+label {
+  display: block; font-size: 0.7rem; color: rgba(255,255,255,0.45);
+  margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.06em;
+}
+input[type=text] {
+  width: 100%; background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: #e2e8f0; padding: 8px 10px; font-size: 0.82rem;
+  font-family: inherit; outline: none; transition: border-color 0.2s;
+}
+input:focus { border-color: rgba(24,119,242,0.5); }
+input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+select {
+  width: 100%; background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: #e2e8f0; padding: 8px 10px; font-size: 0.82rem;
+  font-family: inherit; outline: none; cursor: pointer;
+}
+select option { background: #0d1428; }
+.range-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.range-val { min-width: 36px; text-align: right; font-size: 0.82rem; color: var(--gold); font-weight: 700; }
+.row2 { display: flex; gap: 8px; align-items: center; }
+button {
+  cursor: pointer; border: none; border-radius: 8px;
+  padding: 8px 14px; font-size: 0.8rem; font-family: inherit; transition: all 0.2s;
+}
+.btn-fb {
+  background: #1877f2; color: #fff; font-weight: 700;
+  width: 100%; padding: 13px; font-size: 0.95rem; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.btn-fb:hover { background: #1464d8; transform: translateY(-1px); }
+.btn-primary {
+  background: linear-gradient(135deg, #1877f2, #0d5bba);
+  color: #fff; font-weight: 700; width: 100%; padding: 12px;
+  font-size: 0.9rem; border-radius: 10px;
+}
+.btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; filter: none; }
+.btn-stop {
+  background: rgba(239,68,68,0.15); color: #f87171;
+  border: 1px solid rgba(239,68,68,0.25); border-radius: 10px;
+  padding: 12px; font-size: 0.9rem; font-weight: 700; width: 100%;
+}
+.btn-stop:hover { background: rgba(239,68,68,0.25); }
+.btn-stop:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-ghost {
+  background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.7);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: rgba(255,255,255,0.13); }
+.btn-logout {
+  background: rgba(239,68,68,0.1); color: #f87171;
+  border: 1px solid rgba(239,68,68,0.2); font-size: 0.72rem;
+  padding: 5px 12px; border-radius: 6px;
+}
+.btn-logout:hover { background: rgba(239,68,68,0.2); }
+
+/* ─── Steps ──────────────────────────────────────────────── */
+.step-card {
+  background: rgba(24,119,242,0.08); border: 1px solid rgba(24,119,242,0.2);
+  border-radius: 12px; padding: 14px; margin-bottom: 10px;
+}
+.step-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(24,119,242,0.3); color: #93c5fd;
+  font-size: 0.72rem; font-weight: 700; margin-bottom: 6px;
+}
+.step-title { font-size: 0.82rem; color: #e2e8f0; font-weight: 600; margin-bottom: 4px; }
+.step-desc { font-size: 0.7rem; color: rgba(255,255,255,0.4); line-height: 1.5; }
+
+/* ─── User badge ─────────────────────────────────────────── */
+.user-badge {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.25);
+  border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;
+}
+.user-avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: rgba(24,119,242,0.3); overflow: hidden; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+}
+.user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.user-name { font-size: 0.85rem; font-weight: 700; color: #e2e8f0; }
+.user-sub  { font-size: 0.67rem; color: rgba(16,185,129,0.8); margin-top: 2px; }
+
+/* ─── Status badge ───────────────────────────────────────── */
+.status-badge {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(24,119,242,0.08); border: 1px solid rgba(24,119,242,0.2);
+  border-radius: 10px; padding: 8px 12px; margin-bottom: 14px;
+  font-size: 0.78rem; color: rgba(255,255,255,0.6);
+}
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #4b5563; flex-shrink: 0; transition: background 0.3s;
+}
+.status-dot.live { background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: dp 1.1s infinite; }
+.status-dot.ok   { background: #10b981; box-shadow: 0 0 8px #10b981; }
+@keyframes dp { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ─── Stats ──────────────────────────────────────────────── */
+.stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 12px 0; }
+.stat-card {
+  background: rgba(24,119,242,0.08); border: 1px solid rgba(24,119,242,0.2);
+  border-radius: 10px; padding: 10px 8px; text-align: center;
+}
+.stat-num { font-size: 1.5rem; font-weight: 900; color: var(--accent-light); line-height: 1; }
+.stat-lbl { font-size: 0.58rem; color: rgba(255,255,255,0.35); margin-top: 4px; text-transform: uppercase; }
+
+/* ─── Section title ──────────────────────────────────────── */
+.section-title {
+  font-size: 0.62rem; color: rgba(255,255,255,0.3); text-transform: uppercase;
+  letter-spacing: 0.1em; margin: 14px 0 8px; display: flex; align-items: center; gap: 6px;
+}
+.section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ─── Right Panel ────────────────────────────────────────── */
+.names-panel {
+  flex: 1; display: flex; flex-direction: column;
+  background: rgba(5,10,25,0.6); backdrop-filter: blur(8px);
+}
+.names-header {
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px;
+}
+.names-header h2 { font-size: 1rem; color: #e2e8f0; flex: 1; }
+.pool-badge {
+  background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3);
+  color: #f59e0b; border-radius: 999px; padding: 3px 14px; font-size: 0.78rem; font-weight: 700;
+}
+.names-actions {
+  padding: 10px 24px; display: flex; gap: 8px; border-bottom: 1px solid var(--border);
+}
+.btn-copy {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff; font-weight: 700; border-radius: 8px; padding: 8px 18px; font-size: 0.82rem;
+}
+.btn-copy:hover { filter: brightness(1.1); }
+.btn-clear-pool {
+  background: rgba(239,68,68,0.12); color: #f87171;
+  border: 1px solid rgba(239,68,68,0.25); border-radius: 8px; padding: 8px 14px; font-size: 0.82rem;
+}
+.names-grid {
+  flex: 1; overflow-y: auto; padding: 16px 24px;
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px;
+}
+.name-chip {
+  background: rgba(24,119,242,0.1); border: 1px solid rgba(24,119,242,0.25);
+  color: #93c5fd; border-radius: 999px; padding: 4px 14px;
+  font-size: 0.78rem; white-space: nowrap; animation: chipIn 0.25s ease;
+}
+.name-chip.new { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.35); color: #6ee7b7; }
+@keyframes chipIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.empty-state {
+  width: 100%; text-align: center; padding: 60px 20px;
+  color: rgba(255,255,255,0.2); font-size: 0.85rem; line-height: 1.8;
+}
+.comment-strip {
+  height: 120px; min-height: 120px;
+  border-top: 1px solid var(--border);
+  background: rgba(0,0,0,0.3);
+  overflow-y: auto; padding: 6px 16px;
+}
+.comment-item {
+  font-size: 0.72rem; color: rgba(255,255,255,0.5);
+  padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  animation: chipIn 0.2s ease;
+}
+.comment-name { color: #93c5fd; font-weight: 600; }
+.comment-tag  { color: #f59e0b; font-weight: 600; }
+.toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: rgba(8,15,35,0.96); border: 1px solid var(--border);
+  border-radius: 999px; padding: 10px 22px; font-size: 0.85rem;
+  color: #e2e8f0; backdrop-filter: blur(12px); z-index: 999;
+  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1); pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ─── Screens ────────────────────────────────────────────── */
+.screen { display: none; }
+.screen.active { display: block; }
+</style>
+</head>
+<body>
+<canvas id="starCanvas"></canvas>
+
+<div class="app">
+
+  <!-- ─── Left Panel ─────────────────────────────────────── -->
+  <div class="panel">
+    <div class="panel-header">
+      <h1>📘 Facebook Live</h1>
+      <p>ดึง comment เข้า Lucky Draw อัตโนมัติ</p>
+    </div>
+    <div class="panel-body">
+
+      <!-- SCREEN 1: Setup App ID -->
+      <div class="screen active" id="screenSetup">
+        <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:10px;padding:12px;margin-bottom:16px;font-size:0.72rem;color:rgba(245,158,11,0.85);line-height:1.7">
+          ⚙️ ตั้งค่าครั้งแรกครั้งเดียว<br>
+          จากนั้นกด Login ด้วย Facebook ได้เลย
+        </div>
+
+        <div class="form-row">
+          <label>Facebook App ID</label>
+          <input type="text" id="appIdInput" placeholder="เช่น 4427691970796000">
+          <div style="font-size:0.67rem;color:rgba(255,255,255,0.28);margin-top:5px;line-height:1.6">
+            หาได้ที่ developers.facebook.com → My Apps → Lucky Draw ชวนชัย → ดู App ID ด้านซ้ายบน
+          </div>
+        </div>
+
+        <button class="btn-fb" onclick="initFB()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+          ยืนยัน App ID
+        </button>
+
+        <div class="section-title" style="margin-top:20px">วิธีหา App ID</div>
+        <div style="font-size:0.72rem;color:rgba(255,255,255,0.4);line-height:1.8">
+          1. ไปที่ <span style="color:#93c5fd">developers.facebook.com</span><br>
+          2. คลิก <strong>My Apps</strong> → <strong>Lucky Draw ชวนชัย</strong><br>
+          3. เลข <strong>App ID</strong> จะอยู่ด้านซ้ายบนของหน้า
+        </div>
+      </div>
+
+      <!-- SCREEN 2: Login -->
+      <div class="screen" id="screenLogin">
+        <div style="text-align:center;padding:20px 0 24px">
+          <div style="font-size:2.5rem;margin-bottom:12px">👋</div>
+          <div style="font-size:1rem;font-weight:700;color:#e2e8f0;margin-bottom:6px">ยินดีต้อนรับ</div>
+          <div style="font-size:0.78rem;color:rgba(255,255,255,0.4);line-height:1.6">
+            Login ด้วย Facebook เพื่อดึง comment<br>จาก Live ของคุณอัตโนมัติ
+          </div>
+        </div>
+        <button class="btn-fb" onclick="fbLogin()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+          Login ด้วย Facebook
+        </button>
+        <div style="margin-top:10px;font-size:0.67rem;color:rgba(255,255,255,0.25);text-align:center">
+          App ID: <span id="displayAppId" style="color:rgba(255,255,255,0.4)"></span>
+          <span style="color:#60a5fa;cursor:pointer;margin-left:6px" onclick="backToSetup()">เปลี่ยน</span>
+        </div>
+      </div>
+
+      <!-- SCREEN 3: Connected -->
+      <div class="screen" id="screenConnected">
+        <!-- User info -->
+        <div class="user-badge">
+          <div class="user-avatar" id="userAvatar">👤</div>
+          <div>
+            <div class="user-name" id="userName">–</div>
+            <div class="user-sub">✅ เชื่อมต่อแล้ว</div>
+          </div>
+          <button class="btn-logout" onclick="fbLogout()" style="margin-left:auto">ออก</button>
+        </div>
+
+        <!-- Status -->
+        <div class="status-badge">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">พร้อมดึง comment</span>
+        </div>
+
+        <!-- Page selector -->
+        <div class="form-row">
+          <label>เลือก Page</label>
+          <div class="row2">
+            <select id="pageSelect" style="flex:1" onchange="onPageChange()">
+              <option value="">— กำลังโหลด Page... —</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Video ID -->
+        <div class="form-row">
+          <label>Video ID</label>
+          <div class="row2">
+            <input type="text" id="fbVideoId" placeholder="วาง ID หรือกดค้นหา" style="flex:1">
+            <button class="btn-ghost" onclick="findLive()" style="white-space:nowrap;font-size:0.72rem">🔍 Live</button>
+          </div>
+          <div style="font-size:0.67rem;color:rgba(255,255,255,0.28);margin-top:4px">
+            จาก URL: facebook.com/.../videos/<strong style="color:#93c5fd">ตัวเลขนี้</strong>
+          </div>
+        </div>
+
+        <!-- Hashtag -->
+        <div class="form-row">
+          <label>Hashtag <span style="font-size:0.62rem;color:rgba(255,255,255,0.3);text-transform:none">(เว้นว่าง = ดึงทุก comment)</span></label>
+          <input type="text" id="fbHashtag" placeholder="#ร่วมลุ้น">
+        </div>
+
+        <!-- Interval -->
+        <div class="form-row">
+          <label>ดึงทุก (วินาที)</label>
+          <div class="range-row">
+            <input type="range" id="pollInterval" min="5" max="30" value="8"
+              oninput="document.getElementById('intervalVal').textContent=this.value+' วิ'">
+            <div class="range-val" id="intervalVal">8 วิ</div>
+          </div>
+        </div>
+
+        <button class="btn-primary" id="startBtn" onclick="startPolling()">▶ เริ่มดึง Comment</button>
+        <button class="btn-stop"    id="stopBtn"  onclick="stopPolling()" disabled style="margin-top:8px">⏹ หยุด</button>
+
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-num" id="statComments">0</div><div class="stat-lbl">Comments</div></div>
+          <div class="stat-card"><div class="stat-num" id="statAdded">0</div><div class="stat-lbl">เพิ่มชื่อ</div></div>
+          <div class="stat-card"><div class="stat-num" id="statPolls">0</div><div class="stat-lbl">รอบที่ดึง</div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── Right: Names Pool ──────────────────────────────── -->
+  <div class="names-panel">
+    <div class="names-header">
+      <h2>🎯 รายชื่อที่รวบรวมได้</h2>
+      <div class="pool-badge" id="poolBadge">0 ชื่อ</div>
+    </div>
+    <div class="names-actions">
+      <button class="btn-copy" onclick="copyNames()">📋 Copy ทั้งหมด</button>
+      <button class="btn-copy" onclick="exportTxt()" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9)">💾 Export .txt</button>
+      <button class="btn-clear-pool" onclick="clearPool()">🗑️ ล้างรายชื่อ</button>
+      <span style="margin-left:auto;font-size:0.7rem;color:rgba(255,255,255,0.3);align-self:center">
+        วาง copy ไปใส่ Lucky Draw ได้เลย
+      </span>
+    </div>
+    <div class="names-grid" id="namesGrid">
+      <div class="empty-state">
+        ยังไม่มีรายชื่อ<br>
+        <span style="font-size:0.75rem">Login และเริ่มดึง comment เพื่อรวบรวมชื่อ</span>
+      </div>
+    </div>
+    <div style="padding:6px 16px 4px;border-top:1px solid var(--border);background:rgba(0,0,0,0.2)">
+      <div style="font-size:0.62rem;color:rgba(255,255,255,0.25);text-transform:uppercase;letter-spacing:0.1em">📨 Comment ล่าสุด</div>
+    </div>
+    <div class="comment-strip" id="commentStrip">
+      <div style="color:rgba(255,255,255,0.2);font-size:0.72rem;text-align:center;padding:16px">รอเริ่มดึง...</div>
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- Facebook JS SDK -->
+<script>
+  window.fbAsyncInit = function() {
+    const appId = localStorage.getItem('fb_app_id');
+    if (!appId) return;
+    FB.init({ appId, cookie: true, xfbml: false, version: 'v19.0' });
+    FB.getLoginStatus(function(r) {
+      if (r.status === 'connected') {
+        onLoginSuccess(r.authResponse.accessToken);
+      } else {
+        showScreen('screenLogin');
+      }
+    });
+  };
+  (function(d,s,id){
+    var js,fjs=d.getElementsByTagName(s)[0];
+    if(d.getElementById(id)){return;}
+    js=d.createElement(s);js.id=id;
+    js.src="https://connect.facebook.net/en_US/sdk.js";
+    fjs.parentNode.insertBefore(js,fjs);
+  }(document,'script','facebook-jssdk'));
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   State
+═══════════════════════════════════════════════════════════ */
+let pool      = [];
+let seenIds   = new Set();
+let polling   = false;
+let pollTimer = null;
+let statC = 0, statA = 0, statP = 0;
+let userToken = '';
+let pageTokenMap = {};   // pageId → pageToken
+let currentPageToken = '';
+
+/* ═══════════════════════════════════════════════════════════
+   Screen management
+═══════════════════════════════════════════════════════════ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   App ID Setup
+═══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  initStars();
+  const saved = localStorage.getItem('fb_app_id');
+  if (saved) {
+    document.getElementById('appIdInput').value = saved;
+    document.getElementById('displayAppId').textContent = saved;
+    showScreen('screenLogin');
+  }
+});
+
+function initFB() {
+  const appId = document.getElementById('appIdInput').value.trim();
+  if (!appId || !/^\d+$/.test(appId)) {
+    showToast('⚠️ App ID ต้องเป็นตัวเลขเท่านั้น'); return;
+  }
+  localStorage.setItem('fb_app_id', appId);
+  document.getElementById('displayAppId').textContent = appId;
+  // Load FB SDK with new App ID
+  FB.init({ appId, cookie: true, xfbml: false, version: 'v19.0' });
+  showScreen('screenLogin');
+  showToast('✅ บันทึก App ID แล้ว');
+}
+
+function backToSetup() {
+  showScreen('screenSetup');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Facebook Login
+═══════════════════════════════════════════════════════════ */
+function fbLogin() {
+  FB.login(function(r) {
+    if (r.authResponse) {
+      onLoginSuccess(r.authResponse.accessToken);
+    } else {
+      showToast('⚠️ ยกเลิก Login');
+    }
+  }, { scope: 'pages_read_engagement,pages_show_list' });
+}
+
+function fbLogout() {
+  FB.logout(function() {
+    userToken = '';
+    currentPageToken = '';
+    pageTokenMap = {};
+    stopPolling();
+    showScreen('screenLogin');
+    showToast('👋 ออกจากระบบแล้ว');
+  });
+}
+
+function onLoginSuccess(token) {
+  userToken = token;
+  // Get user profile
+  FB.api('/me', { fields: 'name,picture' }, function(user) {
+    document.getElementById('userName').textContent = user.name || 'ผู้ใช้';
+    const av = document.getElementById('userAvatar');
+    if (user.picture?.data?.url) {
+      av.innerHTML = `<img src="${user.picture.data.url}" alt="">`;
+    }
+  });
+  // Load pages
+  loadPages(token);
+  showScreen('screenConnected');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Pages
+═══════════════════════════════════════════════════════════ */
+function loadPages(token) {
+  FB.api('/me/accounts', { access_token: token, fields: 'id,name,access_token' }, function(r) {
+    const sel = document.getElementById('pageSelect');
+    sel.innerHTML = '';
+    if (!r || r.error || !r.data?.length) {
+      sel.innerHTML = '<option value="">— ไม่พบ Page —</option>';
+      currentPageToken = token; // fallback to user token
+      return;
+    }
+    r.data.forEach(p => {
+      pageTokenMap[p.id] = p.access_token;
+      const opt = document.createElement('option');
+      opt.value = p.id; opt.textContent = p.name;
+      sel.appendChild(opt);
+    });
+    // Select first page
+    currentPageToken = pageTokenMap[r.data[0].id];
+    setStatus('ok', `✅ พร้อมใช้งาน · ${r.data.length} Page`);
+    showToast(`✅ โหลด ${r.data.length} Page สำเร็จ`);
+  });
+}
+
+function onPageChange() {
+  const pageId = document.getElementById('pageSelect').value;
+  if (pageId && pageTokenMap[pageId]) {
+    currentPageToken = pageTokenMap[pageId];
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Find Live Video
+═══════════════════════════════════════════════════════════ */
+function findLive() {
+  const pageId = document.getElementById('pageSelect').value;
+  if (!pageId || !currentPageToken) { showToast('⚠️ เลือก Page ก่อน'); return; }
+  showToast('🔍 กำลังค้นหา Live...');
+  FB.api(`/${pageId}/live_videos`, {
+    access_token: currentPageToken,
+    status: 'LIVE', fields: 'id,title'
+  }, function(r) {
+    if (!r || r.error) { showToast('❌ ' + (r?.error?.message || 'ค้นหาไม่ได้')); return; }
+    const lives = r.data || [];
+    if (!lives.length) { showToast('⚠️ ไม่พบ Live ที่ออกอยู่ตอนนี้'); return; }
+    document.getElementById('fbVideoId').value = lives[0].id;
+    showToast(`✅ พบ Live: ${lives[0].title || lives[0].id}`);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Polling
+═══════════════════════════════════════════════════════════ */
+function startPolling() {
+  const videoId = document.getElementById('fbVideoId').value.trim();
+  const token   = currentPageToken || userToken;
+  if (!videoId) { showToast('⚠️ กรุณาใส่ Video ID'); return; }
+  if (!token)   { showToast('⚠️ กรุณา Login ก่อน'); return; }
+
+  polling = true;
+  statC = statA = statP = 0; updateStats();
+  setStatus('live', 'กำลังดึง comment...');
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('stopBtn').disabled  = false;
+
+  doPoll(token, videoId);
+  const ms = parseInt(document.getElementById('pollInterval').value) * 1000;
+  pollTimer = setInterval(() => doPoll(token, videoId), ms);
+}
+
+function stopPolling() {
+  polling = false;
+  clearInterval(pollTimer); pollTimer = null;
+  setStatus('', 'หยุดดึงแล้ว');
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('stopBtn').disabled  = true;
+}
+
+function doPoll(token, videoId) {
+  if (!polling) return;
+  statP++; updateStats();
+
+  const hashtag = document.getElementById('fbHashtag').value.trim();
+  const tag = hashtag ? (hashtag.startsWith('#') ? hashtag : '#'+hashtag).toLowerCase() : '';
+
+  FB.api(`/${videoId}/comments`, {
+    access_token: token,
+    fields: 'id,from,message',
+    limit: 200,
+    order: 'reverse_chronological'
+  }, function(r) {
+    if (!polling) return;
+    if (!r || r.error) {
+      setStatus('', '❌ ' + (r?.error?.message || 'เชื่อมต่อไม่ได้'));
+      showToast('❌ ' + (r?.error?.message || 'เชื่อมต่อไม่ได้'));
+      stopPolling(); return;
+    }
+
+    let added = 0;
+    (r.data || []).forEach(c => {
+      if (seenIds.has(c.id)) return;
+      seenIds.add(c.id);
+      const msg = (c.message || '').toLowerCase();
+      if (tag && !msg.includes(tag)) return;
+      statC++;
+      const name = c.from?.name;
+      if (name && !pool.includes(name)) {
+        pool.push(name); statA++; added++;
+        addChip(name, true);
+      }
+      pushComment(name || '(ไม่ระบุ)', c.message, hashtag);
+    });
+
+    if (added) { updatePoolBadge(); updateStats(); showToast(`✅ เพิ่ม ${added} ชื่อใหม่`); }
+    setStatus('ok', `🟢 อัพเดต ${new Date().toLocaleTimeString('th-TH')}`);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   UI
+═══════════════════════════════════════════════════════════ */
+function setStatus(type, text) {
+  document.getElementById('statusDot').className = 'status-dot' + (type ? ' '+type : '');
+  document.getElementById('statusText').textContent = text;
+}
+function updateStats() {
+  document.getElementById('statComments').textContent = statC;
+  document.getElementById('statAdded').textContent    = statA;
+  document.getElementById('statPolls').textContent    = statP;
+}
+function updatePoolBadge() {
+  document.getElementById('poolBadge').textContent = pool.length + ' ชื่อ';
+}
+function addChip(name, isNew) {
+  const grid = document.getElementById('namesGrid');
+  const empty = grid.querySelector('.empty-state');
+  if (empty) empty.remove();
+  const chip = document.createElement('div');
+  chip.className = 'name-chip' + (isNew ? ' new' : '');
+  chip.textContent = name;
+  if (isNew) setTimeout(() => chip.classList.remove('new'), 3000);
+  grid.prepend(chip);
+}
+function pushComment(name, msg, hashtag) {
+  const strip = document.getElementById('commentStrip');
+  const ph = strip.querySelector('[style]');
+  if (ph && ph.textContent.includes('รอเริ่ม')) ph.remove();
+  const item = document.createElement('div');
+  item.className = 'comment-item';
+  const tag = hashtag ? (hashtag.startsWith('#') ? hashtag : '#'+hashtag) : '';
+  let safeMsg = escHtml(msg);
+  if (tag) safeMsg = safeMsg.replace(new RegExp(escHtml(tag),'gi'), m => `<span class="comment-tag">${m}</span>`);
+  item.innerHTML = `<span class="comment-name">${escHtml(name)}</span>: ${safeMsg}`;
+  strip.prepend(item);
+  while (strip.children.length > 50) strip.removeChild(strip.lastChild);
+}
+function clearPool() {
+  if (!pool.length) return;
+  if (!confirm(`ล้างรายชื่อทั้งหมด ${pool.length} รายการ?`)) return;
+  pool = []; seenIds = new Set(); statC = statA = 0;
+  updateStats(); updatePoolBadge();
+  document.getElementById('namesGrid').innerHTML =
+    '<div class="empty-state">ยังไม่มีรายชื่อ<br><span style="font-size:0.75rem">เริ่มดึง comment เพื่อรวบรวมชื่อ</span></div>';
+  showToast('🗑️ ล้างรายชื่อแล้ว');
+}
+function copyNames() {
+  if (!pool.length) { showToast('⚠️ ยังไม่มีรายชื่อ'); return; }
+  navigator.clipboard.writeText(pool.join('\n'))
+    .then(() => showToast(`📋 Copy ${pool.length} ชื่อแล้ว`))
+    .catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = pool.join('\n'); document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      showToast(`📋 Copy ${pool.length} ชื่อแล้ว`);
+    });
+}
+function exportTxt() {
+  if (!pool.length) { showToast('⚠️ ยังไม่มีรายชื่อ'); return; }
+  const blob = new Blob([pool.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lucky-draw-names-${new Date().toISOString().slice(0,10)}.txt`;
+  a.click();
+  showToast(`💾 Export ${pool.length} ชื่อแล้ว`);
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Toast
+═══════════════════════════════════════════════════════════ */
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Starfield
+═══════════════════════════════════════════════════════════ */
+function initStars() {
+  const c = document.getElementById('starCanvas'), ctx = c.getContext('2d');
+  let stars = [];
+  function resize() {
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    stars = Array.from({length:150}, () => ({
+      x:Math.random()*c.width, y:Math.random()*c.height,
+      r:Math.random()*1.4+0.2, a:Math.random(), da:(Math.random()-0.5)*0.007
+    }));
+  }
+  resize(); window.addEventListener('resize', resize);
+  (function draw() {
+    ctx.clearRect(0,0,c.width,c.height);
+    stars.forEach(s => {
+      s.a = Math.max(0.05, Math.min(1, s.a+s.da));
+      if (s.a<=0.05||s.a>=1) s.da*=-1;
+      ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${s.a*0.45})`; ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  })();
+}
+</script>
+</body>
+</html>
