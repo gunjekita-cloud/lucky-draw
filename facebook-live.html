@@ -321,14 +321,12 @@ button {
           <span id="statusText">พร้อมดึง comment</span>
         </div>
 
-        <!-- Page selector -->
-        <div class="form-row">
+        <!-- Page selector (hidden if no pages) -->
+        <div class="form-row" id="pageRow" style="display:none">
           <label>เลือก Page</label>
-          <div class="row2">
-            <select id="pageSelect" style="flex:1" onchange="onPageChange()">
-              <option value="">— กำลังโหลด Page... —</option>
-            </select>
-          </div>
+          <select id="pageSelect" onchange="onPageChange()">
+            <option value="">— เลือก Page —</option>
+          </select>
         </div>
 
         <!-- Video ID -->
@@ -487,7 +485,7 @@ function fbLogin() {
     } else {
       showToast('⚠️ ยกเลิก Login');
     }
-  }, { scope: 'pages_read_engagement,pages_show_list' });
+  }, { scope: 'pages_read_engagement' });
 }
 
 function fbLogout() {
@@ -520,22 +518,25 @@ function onLoginSuccess(token) {
    Pages
 ═══════════════════════════════════════════════════════════ */
 function loadPages(token) {
+  currentPageToken = token; // ใช้ user token เป็น default
   FB.api('/me/accounts', { access_token: token, fields: 'id,name,access_token' }, function(r) {
-    const sel = document.getElementById('pageSelect');
-    sel.innerHTML = '';
     if (!r || r.error || !r.data?.length) {
-      sel.innerHTML = '<option value="">— ไม่พบ Page —</option>';
-      currentPageToken = token; // fallback to user token
+      // ไม่พบ Page — ใช้ user token แทน ดึง comment ได้เลย
+      document.getElementById('pageRow').style.display = 'none';
+      setStatus('ok', '✅ พร้อมใช้งาน — ใส่ Video ID แล้วกดเริ่มได้เลย');
       return;
     }
+    // พบ Page — แสดง dropdown
+    const sel = document.getElementById('pageSelect');
+    sel.innerHTML = '';
     r.data.forEach(p => {
       pageTokenMap[p.id] = p.access_token;
       const opt = document.createElement('option');
       opt.value = p.id; opt.textContent = p.name;
       sel.appendChild(opt);
     });
-    // Select first page
     currentPageToken = pageTokenMap[r.data[0].id];
+    document.getElementById('pageRow').style.display = 'block';
     setStatus('ok', `✅ พร้อมใช้งาน · ${r.data.length} Page`);
     showToast(`✅ โหลด ${r.data.length} Page สำเร็จ`);
   });
