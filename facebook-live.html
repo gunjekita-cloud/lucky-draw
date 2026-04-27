@@ -553,11 +553,14 @@ function onPageChange() {
    Find Live Video
 ═══════════════════════════════════════════════════════════ */
 function findLive() {
-  const pageId = document.getElementById('pageSelect').value;
-  if (!pageId || !currentPageToken) { showToast('⚠️ เลือก Page ก่อน'); return; }
+  const token = currentPageToken || userToken;
+  if (!token) { showToast('⚠️ กรุณา Login ก่อน'); return; }
   showToast('🔍 กำลังค้นหา Live...');
-  FB.api(`/${pageId}/live_videos`, {
-    access_token: currentPageToken,
+  // ลอง page ที่เลือกก่อน ถ้าไม่มีใช้ /me
+  const pageId = document.getElementById('pageSelect')?.value;
+  const endpoint = pageId ? `/${pageId}/live_videos` : '/me/live_videos';
+  FB.api(endpoint, {
+    access_token: token,
     status: 'LIVE', fields: 'id,title'
   }, function(r) {
     if (!r || r.error) { showToast('❌ ' + (r?.error?.message || 'ค้นหาไม่ได้')); return; }
